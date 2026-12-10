@@ -21,6 +21,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Apply card-removal watch patch
+        run: git -C vendor/nds-bootstrap apply --verbose "$GITHUB_WORKSPACE/nds-bootstrap-card-watch.patch"    
+      
       - name: Build and package
         shell: pwsh
         run: ./build.ps1

@@ -1,0 +1,39 @@
+diff --git a/retail/cardenginei/arm7/source/cardengine.c b/retail/cardenginei/arm7/source/cardengine.c
+index 468c5c86..db32dca9 100644
+--- a/retail/cardenginei/arm7/source/cardengine.c
++++ b/retail/cardenginei/arm7/source/cardengine.c
+@@ -181,6 +181,9 @@ static int languageTimer = 0;
+ static int swapTimer = 0;
+ int afterSwapTimer = 0;
+ static int returnTimer = 0;
++// NP3D experiment: frames in a row in which the Slot-1 card is reported as absent
++static u32 np3dCardAbsentFrames = 0;
++static bool np3dCardReturnSent = false;
+ static int softResetTimer = 0;
+ // static int ramDumpTimer = 0;
+ static int noI2CVolLevel = 127; // Volume workaround for bricked I2C chips
+@@ -2003,6 +2006,24 @@ void myIrqHandlerVBlank(void) {
+ 		returnTimer = 0;
+ 	}
+ 
++	// NP3D experiment: if the physical Game Card is reported as removed for about half a
++	// second, return to the launcher, as the L+R+Down+B hotkey does. REG_SCFG_MC bit 0 set
++	// means "no card" (same convention as the checks in bootloaderi). It does nothing when
++	// SCFG is locked (REG_SCFG_EXT == 0) and never fires while a save write holds saveMutex.
++	if (REG_SCFG_EXT != 0 && (REG_SCFG_MC & BIT(0))) {
++		np3dCardAbsentFrames++;
++	} else {
++		np3dCardAbsentFrames = 0;
++	}
++	if (np3dCardAbsentFrames >= 30 && !saveMutex && !np3dCardReturnSent) {
++		np3dCardReturnSent = true;
++#ifdef TWLSDK
++		IPC_SendSync(0x5);
++#else
++		returnToLoader(false);
++#endif
++	}
++
+ 	/* if ((valueBits & b_dsiSD) && (0 == (REG_KEYINPUT & (KEY_L | KEY_R | KEY_DOWN | KEY_A)))) {
+ 		if (tryLockMutex(&cardEgnineCommandMutex)) {
+ 			if (ramDumpTimer == 60 * 2) {
